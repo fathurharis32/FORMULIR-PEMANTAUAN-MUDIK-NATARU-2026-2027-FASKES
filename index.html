@@ -100,10 +100,13 @@
       font-family: inherit;
       font-size: 9pt;
       color: #000;
-      resize: vertical;
+      resize: none;
+      overflow: hidden;
       outline: none;
       min-height: 28px;
       line-height: 1.25;
+      box-sizing: border-box;
+      display: block;
     }
 
     .doc-textarea:focus {
@@ -123,14 +126,6 @@
       height: 15px;
       cursor: pointer;
       accent-color: #000;
-    }
-
-    .hint-text {
-      font-size: 7.5pt;
-      color: #4b5563;
-      font-style: italic;
-      margin-bottom: 2px;
-      display: block;
     }
 
     .page-footer {
@@ -244,7 +239,25 @@
       page-break-inside: avoid !important;
       break-inside: avoid !important;
       margin-top: 0 !important;
-      padding-top: 0 !important;
+      padding-top: 6mm !important;
+      display: block !important;
+    }
+    .pdf-export-mode #wawancaraSection {
+      page-break-before: always !important;
+      break-before: page !important;
+      margin-top: 0 !important;
+    }
+    .pdf-export-mode .wawancara-lead,
+    .pdf-export-mode #wawancaraSection table.form-table {
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+    }
+    .photo-section-box {
+      border: 1px solid #000;
+      background: #fff;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 2px;
     }
     .pdf-export-mode #wawancaraSection {
       page-break-before: always !important;
@@ -317,7 +330,7 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-lg shadow-xl border border-slate-700 transition-opacity duration-300"></div>
 
-  <!-- Modal Lihat Draf Tersimpan (Sama sistemnya dengan Lampiran 3) -->
+  <!-- Modal Lihat Draf Tersimpan -->
   <div id="draftModal" class="no-print fixed inset-0 z-50 hidden bg-black/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-2xl w-full p-5 shadow-2xl max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-3">
@@ -585,7 +598,6 @@
               <td class="check-cell"><input type="checkbox" data-field="ind_3_baik" /></td>
               <td class="check-cell"><input type="checkbox" data-field="ind_3_kurang" /></td>
               <td>
-                <span class="hint-text">Perkiraan jumlah penumpang</span>
                 <textarea data-field="ind_3_ket" class="doc-textarea"></textarea>
               </td>
             </tr>
@@ -665,7 +677,6 @@
               <td class="check-cell"><input type="checkbox" data-field="ind_17_baik" /></td>
               <td class="check-cell"><input type="checkbox" data-field="ind_17_kurang" /></td>
               <td>
-                <span class="hint-text">Jam operasional; unsur yang hadir</span>
                 <textarea data-field="ind_17_ket" class="doc-textarea"></textarea>
               </td>
             </tr>
@@ -711,7 +722,6 @@
               <td class="check-cell"><input type="checkbox" data-field="ind_18a_baik" /></td>
               <td class="check-cell"><input type="checkbox" data-field="ind_18a_kurang" /></td>
               <td>
-                <span class="hint-text">Jumlah petugas; unsur/instansi asal</span>
                 <textarea data-field="ind_18a_ket" class="doc-textarea" style="min-height: 20px;"></textarea>
               </td>
             </tr>
@@ -820,7 +830,7 @@
 
   <!-- ==================== JAVASCRIPT & INDEXEDDB ==================== -->
   <script>
-    // Konfigurasi IndexedDB (nama dibedakan agar tidak bentrok dengan form Pelabuhan)
+    // Konfigurasi IndexedDB (nama dibedakan agar tidak bentrok dengan form lain)
     const DB_NAME = "OmbudsmanNataruLampiran9FaskesDB";
     const DB_VERSION = 1;
     const STORE_FORM = "formData";
@@ -913,6 +923,20 @@
         wawancaraList = data._wawancaraList;
       }
       renderWawancaraTable();
+      autoResizeAllTextareas();
+    }
+
+    // Fungsi agar tinggi textarea otomatis mengikuti panjang kalimat
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = el.scrollHeight + "px";
+    }
+
+    function autoResizeAllTextareas() {
+      document.querySelectorAll("textarea.doc-textarea").forEach((el) => {
+        autoResizeTextarea(el);
+      });
     }
 
     // Render tabel wawancara sesuai format PDF Faskes
@@ -983,6 +1007,7 @@
           container.appendChild(table);
         }
       });
+      autoResizeAllTextareas();
     }
 
     function updateWawancara(index, key, value) {
@@ -1412,10 +1437,10 @@
       const formEl = document.getElementById("nataruForm");
       const photoSection = document.querySelector(".page-break-photo");
       const wawancaraEl = document.getElementById("wawancaraSection");
-      let photoParent = null;
-      let photoNextSibling = null;
       const prevWawancaraBreak = wawancaraEl ? wawancaraEl.style.pageBreakBefore : "";
       const prevWawancaraBreakNew = wawancaraEl ? wawancaraEl.style.breakBefore : "";
+      const prevPhotoBreak = photoSection ? photoSection.style.pageBreakBefore : "";
+      const prevPhotoBreakNew = photoSection ? photoSection.style.breakBefore : "";
 
       try {
         document.body.classList.add("pdf-export-mode");
@@ -1434,89 +1459,23 @@
           jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
         };
 
-        // Tahap 1: Keluarkan sementara Foto/Dokumentasi dari DOM agar mustahil terpotong/terdobel
-        if (photoSection) {
-          photoParent = photoSection.parentNode;
-          photoNextSibling = photoSection.nextSibling;
-          photoParent.removeChild(photoSection);
-        }
-
-        // Paksa wawancaraSection mulai di halaman baru pada mode PDF agar tidak terpotong di tengah
+        // Paksa wawancaraSection & Foto/Dokumentasi mulai di halaman baru tanpa memisahkannya dari .page-sheet
+        // agar lebar dan garis kiri/kanan Foto/Dokumentasi 100% sejajar simetris dengan tabel di atasnya
         if (wawancaraEl) {
           wawancaraEl.style.pageBreakBefore = "always";
           wawancaraEl.style.breakBefore = "page";
         }
+        if (photoSection) {
+          photoSection.style.pageBreakBefore = "always";
+          photoSection.style.breakBefore = "page";
+        }
 
         const worker = html2pdf().set({
           ...baseOpt,
-          pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".temuan-table", ".wawancara-lead", "#wawancaraSection table.form-table"] }
+          pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".temuan-table", ".wawancara-lead", "#wawancaraSection table.form-table", ".photo-card"] }
         }).from(formEl).toPdf();
 
         const pdf = await worker.get("pdf");
-
-        if (wawancaraEl) {
-          wawancaraEl.style.pageBreakBefore = prevWawancaraBreak;
-          wawancaraEl.style.breakBefore = prevWawancaraBreakNew;
-        }
-
-        if (photoSection && photoParent) {
-          if (photoNextSibling) {
-            photoParent.insertBefore(photoSection, photoNextSibling);
-          } else {
-            photoParent.appendChild(photoSection);
-          }
-
-          const tempWrap = document.createElement("div");
-          tempWrap.style.width = "194mm";
-          tempWrap.style.background = "#ffffff";
-          tempWrap.style.padding = "0";
-          tempWrap.style.margin = "0";
-          const clone = photoSection.cloneNode(true);
-          clone.classList.remove("page-break-photo");
-          clone.style.margin = "0";
-          clone.style.padding = "0";
-          tempWrap.appendChild(clone);
-          document.body.appendChild(tempWrap);
-
-          const photoCanvas = await html2pdf()
-            .set({
-              html2canvas: {
-                scale: 2,
-                useCORS: true,
-                logging: false,
-                scrollY: 0,
-                backgroundColor: "#ffffff"
-              }
-            })
-            .from(tempWrap)
-            .toCanvas()
-            .get("canvas");
-
-          document.body.removeChild(tempWrap);
-
-          const pageWidth = pdf.internal.pageSize.getWidth();
-          const pageHeight = pdf.internal.pageSize.getHeight();
-          const margin = 8;
-          const imgWidth = pageWidth - margin * 2;
-          const imgHeight = (photoCanvas.height * imgWidth) / photoCanvas.width;
-          const imgData = photoCanvas.toDataURL("image/jpeg", 0.95);
-
-          pdf.addPage();
-          if (imgHeight <= pageHeight - margin * 2) {
-            pdf.addImage(imgData, "JPEG", margin, margin, imgWidth, imgHeight);
-          } else {
-            let heightLeft = imgHeight;
-            let position = margin;
-            pdf.addImage(imgData, "JPEG", margin, position, imgWidth, imgHeight);
-            heightLeft -= (pageHeight - margin * 2);
-            while (heightLeft > 0) {
-              pdf.addPage();
-              position = margin - (imgHeight - heightLeft);
-              pdf.addImage(imgData, "JPEG", margin, position, imgWidth, imgHeight);
-              heightLeft -= (pageHeight - margin * 2);
-            }
-          }
-        }
 
         const pdfArrayBuffer = pdf.output("arraybuffer");
         document.body.classList.remove("pdf-export-mode");
@@ -1558,16 +1517,13 @@
         console.error(err);
         showToast("Gagal kirim ke Drive: " + err.message, true);
       } finally {
-        if (photoSection && photoParent && !photoSection.parentNode) {
-          if (photoNextSibling) {
-            photoParent.insertBefore(photoSection, photoNextSibling);
-          } else {
-            photoParent.appendChild(photoSection);
-          }
-        }
         if (wawancaraEl) {
           wawancaraEl.style.pageBreakBefore = prevWawancaraBreak;
           wawancaraEl.style.breakBefore = prevWawancaraBreakNew;
+        }
+        if (photoSection) {
+          photoSection.style.pageBreakBefore = prevPhotoBreak;
+          photoSection.style.breakBefore = prevPhotoBreakNew;
         }
         document.body.classList.remove("pdf-export-mode");
         progressEl.classList.add("hidden");
@@ -1578,7 +1534,10 @@
 
     // Auto-save saat pengguna mengetik / mencentang
     function bindAutoSave() {
-      document.getElementById("nataruForm").addEventListener("input", () => {
+      document.getElementById("nataruForm").addEventListener("input", (e) => {
+        if (e.target && e.target.tagName === "TEXTAREA") {
+          autoResizeTextarea(e.target);
+        }
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => saveAllToDB(false), 500);
       });
@@ -1596,6 +1555,7 @@
         loadFormFromDB();
         renderPhotosFromDB();
         bindAutoSave();
+        autoResizeAllTextareas();
       } catch (err) {
         console.error(err);
       }
